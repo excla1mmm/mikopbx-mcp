@@ -45,6 +45,23 @@ async function findQueue(client: MikoPbxClient, queue: string): Promise<Queue> {
   return client.get<Queue>(`/call-queues/${encodeURIComponent(found.id)}`);
 }
 
+/** Extension types that can ring as queue members. */
+const QUEUE_MEMBER_TYPES = new Set(["SIP", "IAX", "EXTERNAL"]);
+
+interface Extension {
+  number: string;
+  type: string;
+  callerid?: string;
+}
+
+/** The extension with exactly this number, or an error that names the problem. */
+async function findExtension(client: MikoPbxClient, number: string): Promise<Extension> {
+  const found = await client.get<Extension[]>("/extensions", { search: number, limit: 50 });
+  const ext = found.find((e) => e.number === number);
+  if (!ext) throw new InputError(`Number ${number} does not exist on the PBX. Check list_extensions.`);
+  return ext;
+}
+
 /** Run a change, log it (or its failure), and return the tool result. */
 async function change(
   audit: AuditLog,
@@ -129,7 +146,10 @@ export function registerWriteTools(
         description: "Add an internal number to a call queue (by queue number or id). Existing members are kept.",
         inputSchema: {
           queue: z.string().describe("Queue number (e.g. 2001) or id (e.g. QUEUE-F383)"),
-          extension: z.string().regex(/^\d{2,8}$/).describe("Internal number to add"),
+          extension: z
+            .string()
+            .regex(/^\d{2,15}$/)
+            .describe("Number to add: an employee's internal number or a mobile number from list_extensions (type EXTERNAL)"),
           dry_run: dryRun,
         },
         annotations: { ...WRITE, idempotentHint: true },
@@ -139,6 +159,15 @@ export function registerWriteTools(
           const q = await findQueue(client, queue);
           const members = (q.members ?? []).map((m, i) => ({ extension: m.extension, priority: m.priority ?? i }));
           const before = members.map((m) => m.extension);
+          if (!before.includes(extension)) {
+            const ext = await findExtension(client, extension);
+            if (!QUEUE_MEMBER_TYPES.has(ext.type)) {
+              throw new InputError(
+                `Number ${extension} is a ${ext.type} ("${ext.callerid ?? ""}"), not a phone. ` +
+                  "Queue members must be employee numbers (SIP/IAX) or their mobile numbers (EXTERNAL).",
+              );
+            }
+          }
           if (before.includes(extension)) return ok({ changed: false, queue: q.extension, members: before });
           const priority = members.reduce((max, m) => Math.max(max, m.priority), -1) + 1;
           const next = [...members, { extension, priority }];
@@ -211,12 +240,7 @@ export function registerWriteTools(
           const id = encodeURIComponent(String(rule_id));
           const current = await client.get<Record<string, unknown>>(`/incoming-routes/${id}`);
           const before = { destination: current.extension, timeout_sec: current.timeout };
-          const targets = await client.get<Array<{ number: string; type: string; callerid?: string }>>("/extensions", {
-            search: destination,
-            limit: 50,
-          });
-          const target = targets.find((e) => e.number === destination);
-          if (!target) throw new InputError(`Number ${destination} does not exist on the PBX. Check list_extensions.`);
+          const target = await findExtension(client, destination);
           const planned = { destination, destination_name: target.callerid, timeout_sec: timeout_sec ?? current.timeout };
           if (dry_run) return ok({ dry_run: true, rule_id: String(rule_id), before, after: planned });
 

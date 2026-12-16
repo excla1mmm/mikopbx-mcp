@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { MikoPbxError, type MikoPbxClient } from "../client.js";
-import { ok, run } from "../util.js";
+import { InputError, ok, run } from "../util.js";
 import { MIN_MIKOPBX_VERSION } from "../version.js";
 import { limit, mapLimited, READ_ONLY, type Row } from "./common.js";
 
@@ -43,6 +43,7 @@ export function parseSysinfo(content: string): Row {
   const re = /─+\s*([A-Za-z][A-Za-z /]*?)\s*─+\n([\s\S]*?)(?=\n[^\n]*─{5,}|$)/g;
   for (const m of content.matchAll(re)) sections.set(m[1]!.trim(), m[2]!.trim());
   const mem = sections.get("MemInfo") ?? "";
+  const free = sections.get("Free") ?? "";
   const num = (name: string) => {
     const m = new RegExp(`${name}\\s*=\\s*([\\d.]+)`).exec(mem);
     return m ? Math.round(Number(m[1])) : undefined;
@@ -56,8 +57,60 @@ export function parseSysinfo(content: string): Row {
     uptime: up?.[1]?.trim(),
     load_average: load ? { "1m": Number(load[1]), "5m": Number(load[2]), "15m": Number(load[3]) } : undefined,
     cpu_load_percent: sections.has("CPU load") ? Number(sections.get("CPU load")) : undefined,
-    memory_mb: mem ? { total: num("total"), free: num("free") } : undefined,
+    memory_mb: mem || free ? memory(mem ? { total: num("total"), free: num("free") } : {}, free) : undefined,
   };
+}
+
+/** Add "available" and swap figures from the `free` table (values in KiB) to the MemInfo numbers. */
+function memory(base: { total?: number; free?: number }, free: string): Row {
+  const row = (name: string) => {
+    const m = new RegExp(`^${name}:\\s+(.+)$`, "m").exec(free);
+    return m ? m[1]!.trim().split(/\s+/).map(Number) : undefined;
+  };
+  const mb = (kib: number | undefined) => (kib === undefined || !Number.isFinite(kib) ? undefined : Math.round(kib / 1024));
+  const ram = row("Mem");
+  const swap = row("Swap");
+  return {
+    total: base.total ?? mb(ram?.[0]),
+    free: base.free ?? mb(ram?.[2]),
+    available: mb(ram?.[5]),
+    swap_total: mb(swap?.[0]),
+    swap_used: mb(swap?.[1]),
+  };
+}
+
+/**
+ * Disk usage in percent. Some MikoPBX installations report usage_percentage
+ * and used_space as 0, so fall back to size and free space (an estimate:
+ * size is the whole disk, free space the mounted partition).
+ */
+export function diskUsage(d: Row): { percent: number; estimated: boolean } {
+  const reported = Number(d.usage_percentage);
+  if (reported > 0) return { percent: reported, estimated: false };
+  const used = Number(d.used_space);
+  const free = Number(d.free_space);
+  const size = Number(d.size);
+  if (used > 0 && free >= 0) return { percent: Math.round((used / (used + free)) * 1000) / 10, estimated: false };
+  if (size > 0 && free >= 0 && free <= size) {
+    return { percent: Math.round(((size - free) / size) * 1000) / 10, estimated: true };
+  }
+  return { percent: Number.isFinite(reported) ? reported : 0, estimated: false };
+}
+
+/** Memory problems worth an administrator's attention. */
+export function memoryProblems(mem: Row | undefined): string[] {
+  if (!mem) return [];
+  const total = Number(mem.total);
+  const available = Number(mem.available);
+  const swapUsed = Number(mem.swap_used);
+  const out: string[] = [];
+  if (total > 0 && available >= 0 && Number.isFinite(available) && available < total * 0.1) {
+    out.push(`Low memory: ${available} MB of ${total} MB available`);
+  }
+  if (total > 0 && swapUsed > total * 0.5) {
+    out.push(`Heavy swapping: ${swapUsed} MB of swap in use with ${total} MB of RAM; the PBX may answer slowly`);
+  }
+  return out;
 }
 
 /** Readable text for MikoPBX advice keys such as "adv_YouUseDefaultWebPassword". */
@@ -86,6 +139,16 @@ async function part<T>(fn: () => Promise<T>): Promise<Part<T>> {
 
 function value<T, R>(p: Part<T>, map: (v: T) => R): R | { unavailable: string } {
   return p.ok ? map(p.value) : { unavailable: p.error };
+}
+
+/** Ids of all SIP and IAX providers, or undefined when they cannot be read. */
+async function knownProviderIds(client: MikoPbxClient): Promise<string[] | undefined> {
+  try {
+    const data = await client.get<Record<string, Record<string, Row>>>("/providers:getStatuses");
+    return Object.values(data ?? {}).flatMap((list) => Object.keys(list ?? {}));
+  } catch {
+    return undefined;
+  }
 }
 
 export function registerStatusTools(server: McpServer, client: MikoPbxClient): void {
@@ -138,9 +201,22 @@ export function registerStatusTools(server: McpServer, client: MikoPbxClient): v
     },
     ({ provider_id, limit: lim }) =>
       run(async () => {
-        const data = await client.get<Row>(`/providers/${encodeURIComponent(provider_id)}:getHistory`, {
-          limit: lim ?? 50,
-        });
+        let data: Row;
+        try {
+          data = await client.get<Row>(`/providers/${encodeURIComponent(provider_id)}:getHistory`, {
+            limit: lim ?? 50,
+          });
+        } catch (err) {
+          // MikoPBX answers an unknown provider id with "endpoint not found"; tell that apart from an old PBX.
+          if (!(err instanceof MikoPbxError) || err.status !== 404) throw err;
+          const known = await knownProviderIds(client);
+          if (known && !known.includes(provider_id)) {
+            throw new InputError(
+              `No provider with id "${provider_id}". Known ids: ${known.join(", ") || "none"} (see get_provider_statuses).`,
+            );
+          }
+          throw err;
+        }
         const provider = (data.provider ?? {}) as Row;
         return ok({
           provider: {
@@ -256,16 +332,19 @@ export function registerStatusTools(server: McpServer, client: MikoPbxClient): v
 
         const system = sysinfo.ok ? parseSysinfo(sysinfo.value.content ?? "") : undefined;
         const version = (release.ok ? String(release.value.currentVersion ?? "") : "") || String(system?.version ?? "");
-        const problems: string[] = [];
+        const problems: string[] = [...memoryProblems(system?.memory_mb as Row | undefined)];
 
         const disks = value(storage, (list) =>
           list.map((d) => {
-            const used = Number(d.usage_percentage);
-            if (used >= 90) problems.push(`Disk ${d.id} is ${used}% full`);
+            const { percent: used, estimated } = diskUsage(d);
+            if (used >= 90) {
+              problems.push(`Disk ${d.id}${d.mounted ? ` (${d.mounted})` : ""} is ${estimated ? "about " : ""}${used}% full`);
+            }
             return {
               disk: d.id,
               mounted_at: d.mounted || undefined,
               used_percent: used,
+              used_percent_estimated: estimated || undefined,
               free_mb: Math.round(Number(d.free_space)),
               system_disk: d.sys_disk || undefined,
             };
@@ -315,8 +394,16 @@ export function registerStatusTools(server: McpServer, client: MikoPbxClient): v
           problems.push(`MikoPBX ${version} is older than ${MIN_MIKOPBX_VERSION}, which this server needs`);
         }
 
+        const parts = [release, sysinfo, storage, advice, providers, phones, banned];
+        const unchecked = parts.filter((p) => !p.ok).length;
+        let summary: string;
+        if (problems.length) summary = `${problems.length} problem(s) found`;
+        else if (unchecked === parts.length) summary = "Nothing could be checked: no health data could be read (see the unavailable parts)";
+        else if (unchecked) summary = `No problems found in the parts that could be checked; ${unchecked} of ${parts.length} parts unavailable`;
+        else summary = "No problems found";
+
         return ok({
-          summary: problems.length ? `${problems.length} problem(s) found` : "No problems found",
+          summary,
           problems,
           version: version || undefined,
           update: value(release, (r) => ({
