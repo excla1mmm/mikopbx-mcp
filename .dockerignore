@@ -4,3 +4,6 @@ test
 scripts
 .git
 *.md
+build
+.github
+coverage

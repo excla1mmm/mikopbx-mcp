@@ -1,0 +1,21 @@
+name: Feature request
+description: A question you want to ask your PBX, or a change you want to make through it
+labels: [enhancement]
+body:
+  - type: textarea
+    id: ask
+    attributes:
+      label: What would you ask the assistant?
+      placeholder: "Which employees didn't answer any calls this week?"
+    validations:
+      required: true
+  - type: textarea
+    id: api
+    attributes:
+      label: MikoPBX API (if you know it)
+      description: The REST API v3 path that has this data
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Read or change
+      options: [Read only, Changes something on the PBX]

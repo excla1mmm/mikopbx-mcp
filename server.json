@@ -1,0 +1,76 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.excla1mmm/mikopbx-mcp",
+  "title": "MikoPBX",
+  "description": "Calls, missed calls, routing, trunks and health of a MikoPBX phone system",
+  "repository": {
+    "url": "https://github.com/excla1mmm/mikopbx-mcp",
+    "source": "github"
+  },
+  "version": "1.0.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "mikopbx-mcp",
+      "version": "1.0.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "MIKOPBX_URL",
+          "description": "Web address of the PBX, e.g. https://pbx.example.com",
+          "isRequired": true,
+          "format": "string"
+        },
+        {
+          "name": "MIKOPBX_API_KEY",
+          "description": "API key from MikoPBX System -> API keys (read-only paths recommended)",
+          "isRequired": true,
+          "isSecret": true,
+          "format": "string"
+        },
+        {
+          "name": "MIKOPBX_INSECURE_TLS",
+          "description": "true to accept a self-signed PBX certificate",
+          "format": "boolean",
+          "default": "false"
+        },
+        {
+          "name": "MIKOPBX_ENABLE_WRITE",
+          "description": "false (default), true, or a list of areas: employees,queues,routes",
+          "format": "string",
+          "default": "false"
+        },
+        {
+          "name": "MIKOPBX_ALLOW_RECORDINGS",
+          "description": "true to enable links to call recordings (personal data)",
+          "format": "boolean",
+          "default": "false"
+        }
+      ]
+    },
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/excla1mmm/mikopbx-mcp:1.0.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "MIKOPBX_URL",
+          "description": "Web address of the PBX, e.g. https://pbx.example.com",
+          "isRequired": true,
+          "format": "string"
+        },
+        {
+          "name": "MIKOPBX_API_KEY",
+          "description": "API key from MikoPBX System -> API keys (read-only paths recommended)",
+          "isRequired": true,
+          "isSecret": true,
+          "format": "string"
+        }
+      ]
+    }
+  ]
+}

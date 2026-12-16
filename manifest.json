@@ -1,0 +1,212 @@
+{
+  "manifest_version": "0.3",
+  "name": "mikopbx-mcp",
+  "display_name": "MikoPBX",
+  "version": "1.0.0",
+  "description": "Ask Claude about your MikoPBX phone system: calls, missed calls, routing, trunks, phones and health.",
+  "long_description": "Connects Claude Desktop to a MikoPBX phone system through its REST API v3 (MikoPBX 2026.1 or later). Read-only by default: call history, missed calls with callback check, active calls, employees, queues, IVR menus, inbound and outbound routing, working hours, trunk status and history, phones online, SIP login failures and a PBX health check. Changes (employees, queue members, inbound routes) and call recording links are off unless you turn them on below. Use an API key with read-only paths.",
+  "author": {
+    "name": "mikopbx-mcp contributors",
+    "url": "https://github.com/excla1mmm/mikopbx-mcp"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/excla1mmm/mikopbx-mcp"
+  },
+  "homepage": "https://github.com/excla1mmm/mikopbx-mcp",
+  "documentation": "https://github.com/excla1mmm/mikopbx-mcp#readme",
+  "support": "https://github.com/excla1mmm/mikopbx-mcp/issues",
+  "license": "MIT",
+  "keywords": [
+    "mikopbx",
+    "pbx",
+    "asterisk",
+    "telephony",
+    "voip",
+    "calls"
+  ],
+  "server": {
+    "type": "node",
+    "entry_point": "dist/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/dist/index.js"
+      ],
+      "env": {
+        "MIKOPBX_URL": "${user_config.pbx_url}",
+        "MIKOPBX_API_KEY": "${user_config.api_key}",
+        "MIKOPBX_INSECURE_TLS": "${user_config.insecure_tls}",
+        "MIKOPBX_ENABLE_WRITE": "${user_config.enable_write}",
+        "MIKOPBX_ALLOW_RECORDINGS": "${user_config.allow_recordings}",
+        "MIKOPBX_AUDIT_LOG": "${user_config.audit_log}"
+      }
+    }
+  },
+  "tools": [
+    {
+      "name": "check_connection",
+      "description": "Check the connection, MikoPBX version and which API paths the key can read"
+    },
+    {
+      "name": "list_employees",
+      "description": "Employees with internal and mobile numbers"
+    },
+    {
+      "name": "get_employee",
+      "description": "One employee's card (passwords hidden)"
+    },
+    {
+      "name": "list_extensions",
+      "description": "All internal numbers: phones, queues, IVR, conferences"
+    },
+    {
+      "name": "get_call_history",
+      "description": "Call records for a period"
+    },
+    {
+      "name": "get_missed_calls",
+      "description": "Missed calls and whether the caller was called back"
+    },
+    {
+      "name": "get_active_calls",
+      "description": "Calls in progress"
+    },
+    {
+      "name": "get_provider_statuses",
+      "description": "Trunk registration status"
+    },
+    {
+      "name": "get_trunk_history",
+      "description": "When a trunk went offline or came back"
+    },
+    {
+      "name": "list_incoming_routes",
+      "description": "Inbound call routing"
+    },
+    {
+      "name": "list_outbound_routes",
+      "description": "Outbound call routing"
+    },
+    {
+      "name": "list_call_queues",
+      "description": "Call queues and their members"
+    },
+    {
+      "name": "list_ivr_menus",
+      "description": "Voice menus and their options"
+    },
+    {
+      "name": "get_work_schedule",
+      "description": "Working hours and holidays"
+    },
+    {
+      "name": "get_online_phones",
+      "description": "Which phones are registered"
+    },
+    {
+      "name": "get_sip_auth_failures",
+      "description": "SIP password guessing and banned IPs"
+    },
+    {
+      "name": "get_system_health",
+      "description": "Version, disk, load, warnings, trunks and phones in one check"
+    },
+    {
+      "name": "get_call_stats_by_provider",
+      "description": "Calls and talk time per trunk"
+    },
+    {
+      "name": "get_call_recording",
+      "description": "Links to a call's recordings (only when turned on)"
+    },
+    {
+      "name": "create_employee",
+      "description": "Create an employee (only when changes are turned on)"
+    },
+    {
+      "name": "add_queue_member",
+      "description": "Add a number to a queue (only when changes are turned on)"
+    },
+    {
+      "name": "remove_queue_member",
+      "description": "Remove a number from a queue (only when changes are turned on)"
+    },
+    {
+      "name": "set_incoming_route_destination",
+      "description": "Change where an inbound rule sends calls (only when changes are turned on)"
+    }
+  ],
+  "prompts": [
+    {
+      "name": "missed_calls_report",
+      "description": "Missed calls and who has not been called back",
+      "arguments": [
+        "date"
+      ],
+      "text": "Report missed calls from outside callers for ${arguments.date} using get_missed_calls; list first the callers who were not called back."
+    },
+    {
+      "name": "pbx_health_check",
+      "description": "Check trunks, phones, disk, updates, warnings and password guessing",
+      "text": "Check the health of the MikoPBX phone system with get_system_health, get_provider_statuses and get_sip_auth_failures. Problems first, then warnings."
+    },
+    {
+      "name": "call_route",
+      "description": "What happens to a call to a given number",
+      "arguments": [
+        "number"
+      ],
+      "text": "Explain step by step what MikoPBX does with a call to ${arguments.number}, using the routing, schedule, IVR and queue tools."
+    }
+  ],
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ],
+    "runtimes": {
+      "node": ">=20.18.1"
+    }
+  },
+  "user_config": {
+    "pbx_url": {
+      "type": "string",
+      "title": "PBX address",
+      "description": "Web address of your MikoPBX, e.g. https://pbx.example.com",
+      "required": true
+    },
+    "api_key": {
+      "type": "string",
+      "title": "API key",
+      "description": "Create it in MikoPBX under System -> API keys. Give it only 'read' rights unless you turn on changes.",
+      "sensitive": true,
+      "required": true
+    },
+    "insecure_tls": {
+      "type": "boolean",
+      "title": "Accept a self-signed certificate",
+      "description": "Turn on only if the PBX uses its own certificate and you trust the network.",
+      "default": false
+    },
+    "enable_write": {
+      "type": "string",
+      "title": "Allow changes",
+      "description": "false (default), true for all, or a list: employees,queues,routes. The API key also needs 'write' rights.",
+      "default": "false"
+    },
+    "allow_recordings": {
+      "type": "boolean",
+      "title": "Allow links to call recordings",
+      "description": "Recordings are personal data. Links work without signing in for about an hour.",
+      "default": false
+    },
+    "audit_log": {
+      "type": "string",
+      "title": "Change log file (optional)",
+      "description": "Full path of a file where every change is recorded, e.g. C:\\mikopbx-changes.log",
+      "default": ""
+    }
+  }
+}

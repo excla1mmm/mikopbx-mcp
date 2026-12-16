@@ -1,4 +1,8 @@
 import { Agent, fetch as undiciFetch } from "undici";
+import { MIN_MIKOPBX_VERSION } from "./version.js";
+
+const OLD_PBX_HINT =
+  `This server needs MikoPBX ${MIN_MIKOPBX_VERSION} or later (REST API v3); update the PBX if it is older.`;
 import type { Config } from "./config.js";
 
 export const API_PREFIX = "/pbxcore/api/v3";
@@ -168,7 +172,8 @@ export class MikoPbxClient {
       return JSON.parse(text) as ApiEnvelope;
     } catch {
       throw new MikoPbxError(
-        `MikoPBX returned a non-JSON response (HTTP ${status}) for ${path}. Check MIKOPBX_URL.`,
+        `MikoPBX returned a non-JSON response (HTTP ${status}) for ${path}. Check MIKOPBX_URL.` +
+          (status === 404 ? " " + OLD_PBX_HINT : ""),
         status,
         path,
       );
@@ -186,6 +191,9 @@ export class MikoPbxClient {
         );
       }
       return `Access denied for ${path} (HTTP ${status}). ${detail}`.trim();
+    }
+    if (status === 404 && /endpoint not found/i.test(detail)) {
+      return `MikoPBX has no API endpoint ${path} (HTTP 404). ${OLD_PBX_HINT}`;
     }
     return `MikoPBX error for ${path} (HTTP ${status})${detail ? ": " + detail : ""}`;
   }

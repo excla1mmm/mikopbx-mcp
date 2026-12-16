@@ -1,0 +1,48 @@
+name: Bug report
+description: Something doesn't work as described
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please remove API keys, passwords, phone numbers and other private data before posting.
+        For a security problem, use a private security advisory instead (see SECURITY.md).
+  - type: input
+    id: version
+    attributes:
+      label: mikopbx-mcp version
+      description: Output of `npx mikopbx-mcp --version`, or the .mcpb / image tag
+    validations:
+      required: true
+  - type: input
+    id: pbx
+    attributes:
+      label: MikoPBX version
+      description: Shown by `check_connection`
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How do you run it
+      options: [Claude Desktop extension (.mcpb), npx, Docker, From source, Other]
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: MCP client
+      placeholder: Claude Desktop, Claude Code, Cursor, ChatGPT...
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The tool called, what you expected, and what you got (error text helps)
+    validations:
+      required: true
+  - type: textarea
+    id: connection
+    attributes:
+      label: check_connection output
+      description: Optional, with the URL removed if you prefer
+      render: json

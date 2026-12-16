@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: MCP handshake (offline, no PBX needed)
+        run: npm run handshake
+      - name: server.json / manifest.json / Dockerfile in sync with package.json
+        run: npm run metadata:check
+
+  node20:
+    name: Runs on Node 20 (minimum)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "20.18.1"
+      - run: node --version && node scripts/handshake.mjs
+
+  mcpb:
+    name: Claude Desktop extension (.mcpb)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run mcpb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mcpb
+          path: build/*.mcpb*
+          retention-days: 14
+
+  docker:
+    name: Docker image (amd64 + arm64, not pushed)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - name: Build both platforms
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: false
+          build-args: VERSION=ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Load amd64 image for a smoke run
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: mikopbx-mcp:ci
+          build-args: VERSION=ci
+          cache-from: type=gha
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: MCP handshake through the image
+        run: node scripts/handshake.mjs docker run -i --rm -e MIKOPBX_URL -e MIKOPBX_API_KEY mikopbx-mcp:ci

@@ -14,6 +14,9 @@ await client.connect(transport);
 
 const { tools } = await client.listTools();
 console.log("TOOLS:", tools.map((t) => t.name).join(", "));
+const { prompts } = await client.listPrompts();
+console.log("PROMPTS:", prompts.map((p) => p.name).join(", "));
+let failures = 0;
 
 const calls = process.argv[2]
   ? [[process.argv[2], JSON.parse(process.argv[3] ?? "{}")]]
@@ -28,10 +31,27 @@ const calls = process.argv[2]
       ["list_incoming_routes", {}],
       ["list_call_queues", {}],
       ["get_call_stats_by_provider", { date_from: "2026-12-14", date_to: "2026-12-15" }],
+      ["list_ivr_menus", {}],
+      ["list_outbound_routes", {}],
+      ["get_work_schedule", {}],
+      ["get_online_phones", {}],
+      ["get_sip_auth_failures", {}],
+      ["get_system_health", {}],
+      ...(tools.some((t) => t.name === "get_trunk_history")
+        ? [["get_trunk_history", { provider_id: process.env.SMOKE_PROVIDER_ID ?? "SIP-TRUNK-34F7CAFE" }]]
+        : []),
+      ...(tools.some((t) => t.name === "get_call_recording") && process.env.SMOKE_LINKEDID
+        ? [["get_call_recording", { linkedid: process.env.SMOKE_LINKEDID }]]
+        : []),
     ];
 for (const [name, args] of calls) {
   const res = await client.callTool({ name, arguments: args });
   const text = res.content?.[0]?.text ?? "";
-  console.log(`\n### ${name} ${res.isError ? "ERROR" : "ok"}\n${text.slice(0, 1500)}`);
+  if (res.isError) failures++;
+  console.log(`\n### ${name} ${res.isError ? "ERROR" : "ok"}\n${text.slice(0, Number(process.env.SMOKE_CHARS ?? 1500))}`);
 }
 await client.close();
+if (process.env.SMOKE_STRICT && failures) {
+  console.error(`${failures} tool call(s) failed`);
+  process.exit(1);
+}

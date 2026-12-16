@@ -1,7 +1,17 @@
 {
   "name": "mikopbx-mcp",
-  "version": "0.1.0",
-  "description": "MCP server for MikoPBX: let Claude, Cursor and other AI assistants read your PBX (employees, call history, missed calls, active calls, trunk status) through the MikoPBX REST API v3.",
+  "version": "1.0.0",
+  "mcpName": "io.github.excla1mmm/mikopbx-mcp",
+  "description": "MCP server for MikoPBX: let Claude, ChatGPT, Cursor and other AI assistants read your PBX (calls, missed calls, routing, trunks, phones, health) and make a few safe changes through the MikoPBX REST API v3.",
+  "author": "mikopbx-mcp contributors",
+  "homepage": "https://github.com/excla1mmm/mikopbx-mcp#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/excla1mmm/mikopbx-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/excla1mmm/mikopbx-mcp/issues"
+  },
   "license": "MIT",
   "type": "module",
   "bin": {
@@ -12,10 +22,11 @@
     "dist",
     "README.md",
     "README.ru.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "engines": {
-    "node": ">=22.19"
+    "node": ">=20.18.1"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -23,25 +34,35 @@
     "dev": "tsc -p tsconfig.json --watch",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "prepublishOnly": "npm run build && npm test"
+    "handshake": "node scripts/handshake.mjs",
+    "metadata": "node scripts/metadata.mjs",
+    "metadata:check": "node scripts/metadata.mjs --check",
+    "mcpb": "bash scripts/build-mcpb.sh",
+    "prepublishOnly": "npm run build && npm test && npm run metadata:check"
   },
   "keywords": [
     "mcp",
+    "mcp-server",
     "model-context-protocol",
     "mikopbx",
     "asterisk",
     "pbx",
     "voip",
+    "telephony",
+    "cdr",
     "claude"
   ],
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "undici": "^8.14.1",
+    "undici": "^7.30.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
+  },
+  "config": {
+    "image": "ghcr.io/excla1mmm/mikopbx-mcp"
   }
 }

@@ -3,6 +3,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { MikoPbxClient, type FetchLike } from "../src/client.js";
 import type { Config } from "../src/config.js";
+import { AuditLog } from "../src/audit.js";
 import { createServer } from "../src/server.js";
 
 /** Responses recorded from MikoPBX 2026.9.5 (official Docker image, demo data). */
@@ -43,15 +44,20 @@ export function fakeFetch(route: Route): { fetch: FetchLike; requests: Recorded[
 export const baseConfig: Config = {
   baseUrl: "https://pbx.test",
   apiKey: "test-api-key",
-  enableWrite: false,
+  writeAreas: new Set(),
+  allowRecordings: false,
   insecureTls: false,
   timeoutMs: 5000,
+  maxResponseChars: 60000,
 };
+
+export const ALL_WRITE: Partial<Config> = { writeAreas: new Set(["employees", "queues", "routes"] as const) };
 
 export async function connect(config: Partial<Config>, route: Route) {
   const { fetch, requests } = fakeFetch(route);
   const cfg = { ...baseConfig, ...config };
-  const server = createServer(cfg, new MikoPbxClient(cfg, fetch));
+  const changes: string[] = [];
+  const server = createServer(cfg, new MikoPbxClient(cfg, fetch), new AuditLog(undefined, (l) => changes.push(l)));
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "test", version: "0.0.0" });
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
@@ -68,7 +74,7 @@ export async function connect(config: Partial<Config>, route: Route) {
     }
     return { isError: Boolean(res.isError), text, json };
   }
-  return { client, call, requests };
+  return { client, call, requests, changes };
 }
 
 /** Default router: GET paths mapped to recorded fixtures. */
@@ -85,7 +91,29 @@ export const fixtures: Route = (req) => {
     "/incoming-routes": fixture("incoming-routes"),
     "/call-queues": fixture("call-queues"),
     "/call-queues/QUEUE-F383": fixture("call-queue"),
+    "/ivr-menu": fixture("ivr-menus"),
+    "/ivr-menu/IVR-B52CDA7E4704A19C196588ECF4D5E14C": fixture("ivr-menu"),
+    "/outbound-routes": fixture("outbound-routes"),
+    "/off-work-times": fixture("off-work-times"),
+    "/off-work-times/1": fixture("off-work-time-1"),
+    "/off-work-times/2": fixture("off-work-time-2"),
+    "/off-work-times/3": fixture("off-work-time-3"),
+    "/off-work-times/5": fixture("off-work-time-5"),
+    "/off-work-times/6": fixture("off-work-time-6"),
+    "/sip:getStatuses": fixture("sip-statuses"),
+    "/firewall:getBannedIps": fixture("banned-ips"),
+    "/fail2ban": fixture("fail2ban"),
+    "/storage:list": fixture("storage"),
+    "/advice": fixture("advice"),
+    "/system:checkIfNewReleaseAvailable": fixture("release"),
+    "/sysinfo:getInfo": fixture("sysinfo"),
+    "/providers/SIP-TRUNK-34F7CAFE:getHistory": fixture("provider-history"),
+    "/sip/202:getAuthFailureStats": fixture("auth-failures-202"),
+    "/incoming-routes/12": fixture("incoming-route-12"),
+    "/cdr:getMetadata": '{"result":true,"data":{"hasRecords":true}}',
   };
+  if (!map[req.path] && /^\/sip\/\d+:getAuthFailureStats$/.test(req.path)) return { body: fixture("auth-failures-none") };
+  if (req.path === "/cdr" && req.query.linkedid) return { body: fixture("cdr-recorded") };
   const body = map[req.path];
   return body ? { body } : undefined;
 };

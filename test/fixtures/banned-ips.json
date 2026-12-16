@@ -1,0 +1,1 @@
+{"result":true,"data":{"items":[],"_meta":{"server_timezone":"Europe\/Moscow","server_timezone_offset":10800}},"messages":[],"function":"getBannedIps","processor":"MikoPBX\\PBXCoreREST\\Lib\\Firewall\\GetBannedIpsAction::main","pid":1039,"meta":{"timestamp":"2026-12-16T05:29:46+03:00","hash":"6250e147e24a6c89ea4aff09579e1cd697a85e1f"}}

@@ -1,0 +1,1 @@
+{"result":true,"data":[{"id":"overlay","size":"68999.7","size_text":"68999.7 Mb","vendor":"Docker","mounted":"\/storage","free_space":59732.2,"used_space":9267.5,"usage_percentage":13.4,"partitions":[],"sys_disk":true}],"messages":[],"function":"list","processor":"","pid":1043,"meta":{"timestamp":"2026-12-16T05:29:46+03:00","hash":"8476f11c062ab337d685dfa487ced8c3f6b54333"}}

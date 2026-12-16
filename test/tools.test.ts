@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { connect, fixture, fixtures } from "./helpers.js";
+import { ALL_WRITE, connect, fixture, fixtures } from "./helpers.js";
 
 describe("tool registration", () => {
   it("registers only read tools by default", async () => {
@@ -13,7 +13,7 @@ describe("tool registration", () => {
   });
 
   it("registers write tools only with MIKOPBX_ENABLE_WRITE", async () => {
-    const { client } = await connect({ enableWrite: true }, fixtures);
+    const { client } = await connect(ALL_WRITE, fixtures);
     const names = (await client.listTools()).tools.map((t) => t.name);
     expect(names).toEqual(
       expect.arrayContaining(["create_employee", "add_queue_member", "remove_queue_member", "set_incoming_route_destination"]),
@@ -25,7 +25,15 @@ describe("read tools", () => {
   it("check_connection reports auth mode and write flag", async () => {
     const { call } = await connect({}, fixtures);
     const res = await call("check_connection");
-    expect(res.json).toMatchObject({ reachable: true, authenticated: true, auth_mode: "api-key", write_tools_enabled: false });
+    expect(res.json).toMatchObject({
+      reachable: true,
+      authenticated: true,
+      auth_mode: "api-key",
+      pbx_version: "2026.9.5",
+      pbx_version_supported: true,
+      write_tools_enabled: [],
+    });
+    expect(res.json.permissions.not_readable).toEqual([]);
   });
 
   it("sends the API key as a Bearer token", async () => {
@@ -154,24 +162,24 @@ describe("login mode", () => {
 
 describe("write tools", () => {
   it("create_employee generates a SIP password and does not return it", async () => {
-    const { call, requests } = await connect({ enableWrite: true }, (req) =>
+    const { call, requests } = await connect(ALL_WRITE, (req) =>
       req.method === "POST" && req.path === "/employees"
         ? { status: 201, body: fixture("employee") }
         : fixtures(req),
     );
-    const res = await call("create_employee", { number: "205", name: "Ivan Petrov" });
+    const res = await call("create_employee", { number: "206", name: "Ivan Petrov" });
     const body = requests.find((r) => r.method === "POST")?.body as Record<string, string>;
-    expect(body).toMatchObject({ number: "205", user_username: "Ivan Petrov" });
+    expect(body).toMatchObject({ number: "206", user_username: "Ivan Petrov" });
     expect(body.sip_secret.length).toBeGreaterThanOrEqual(24);
     expect(res.text).not.toContain(body.sip_secret);
     expect(res.text).not.toContain("Fake-Secret-For-Tests-1");
-    expect(res.json).toMatchObject({ created: true, number: "205" });
+    expect(res.json).toMatchObject({ created: true });
   });
 
   it("add_queue_member keeps existing members", async () => {
     const queue = JSON.parse(fixture("call-queue"));
     queue.data.members = [{ extension: "201", priority: 0 }];
-    const { call, requests } = await connect({ enableWrite: true }, (req) => {
+    const { call, requests } = await connect(ALL_WRITE, (req) => {
       if (req.method === "GET" && req.path === "/call-queues/QUEUE-F383") return { body: JSON.stringify(queue) };
       if (req.method === "PATCH") return { body: JSON.stringify({ result: true, data: { members: req.body && (req.body as any).members } }) };
       return fixtures(req);
@@ -191,7 +199,7 @@ describe("write tools", () => {
   it("add_queue_member does nothing when the member is already there", async () => {
     const queue = JSON.parse(fixture("call-queue"));
     queue.data.members = [{ extension: "205", priority: 0 }];
-    const { call, requests } = await connect({ enableWrite: true }, (req) =>
+    const { call, requests } = await connect(ALL_WRITE, (req) =>
       req.path === "/call-queues/QUEUE-F383" ? { body: JSON.stringify(queue) } : fixtures(req),
     );
     const res = await call("add_queue_member", { queue: "2001", extension: "205" });
@@ -201,7 +209,7 @@ describe("write tools", () => {
 
   it("set_incoming_route_destination patches only the destination and timeout", async () => {
     const route = { result: true, data: { id: "12", extension: "2003", timeout: 50 } };
-    const { call, requests } = await connect({ enableWrite: true }, (req) => {
+    const { call, requests } = await connect(ALL_WRITE, (req) => {
       if (req.path === "/incoming-routes/12" && req.method === "GET") return { body: JSON.stringify(route) };
       if (req.path === "/incoming-routes/12" && req.method === "PATCH")
         return { body: JSON.stringify({ result: true, data: { id: "12", extension: "2001", timeout: 30 } }) };

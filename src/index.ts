@@ -4,6 +4,23 @@ import { ConfigError, loadConfig } from "./config.js";
 import { startHttp } from "./http.js";
 import { createServer, SERVER_NAME, SERVER_VERSION } from "./server.js";
 
+const HELP = `${SERVER_NAME} ${SERVER_VERSION}: MCP server for MikoPBX (REST API v3)
+
+Configuration is read from environment variables:
+  MIKOPBX_URL                 PBX web address, e.g. https://pbx.example.com (required)
+  MIKOPBX_API_KEY             API key from System -> API keys (recommended)
+  MIKOPBX_LOGIN / _PASSWORD   web admin login instead of an API key
+  MIKOPBX_ENABLE_WRITE        false (default), true, or a list: employees,queues,routes
+  MIKOPBX_ALLOW_RECORDINGS    true to enable get_call_recording (default false)
+  MIKOPBX_AUDIT_LOG           file to append every change to (JSON lines)
+  MIKOPBX_INSECURE_TLS        true to accept a self-signed PBX certificate
+  MIKOPBX_CA_CERT             PEM file with the PBX certificate or its CA
+  MIKOPBX_TIMEOUT_MS          request timeout (default 30000)
+  MIKOPBX_MAX_RESPONSE_CHARS  largest tool response (default 60000)
+  MCP_HTTP_PORT, MCP_HTTP_TOKEN, MCP_HTTP_HOST   serve Streamable HTTP instead of stdio
+
+Docs: https://github.com/excla1mmm/mikopbx-mcp`;
+
 function fatal(message: string): never {
   // stdout is the MCP channel; diagnostics go to stderr.
   console.error(`${SERVER_NAME}: ${message}`);
@@ -15,6 +32,10 @@ async function main(): Promise<void> {
     console.log(SERVER_VERSION);
     return;
   }
+  if (process.argv.includes("--help") || process.argv.includes("-h")) {
+    console.log(HELP);
+    return;
+  }
   let config;
   try {
     config = loadConfig();
@@ -22,7 +43,8 @@ async function main(): Promise<void> {
     if (err instanceof ConfigError) fatal(err.message);
     throw err;
   }
-  const mode = `${config.apiKey ? "API key" : "login"}, ${config.enableWrite ? "write tools ON" : "read-only"}`;
+  const write = config.writeAreas.size ? `write: ${[...config.writeAreas].join(",")}` : "read-only";
+  const mode = `${config.apiKey ? "API key" : "login"}, ${write}${config.allowRecordings ? ", recordings ON" : ""}`;
 
   const httpPort = process.env.MCP_HTTP_PORT?.trim();
   if (httpPort) {

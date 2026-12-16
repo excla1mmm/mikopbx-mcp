@@ -1,0 +1,1 @@
+{"result":true,"data":[],"messages":{"info":["No auth failure data found for extension 201"]},"function":"getAuthFailureStats","processor":"MikoPBX\\PBXCoreREST\\Lib\\Sip\\GetAuthFailureStatsAction::main","pid":1041,"meta":{"timestamp":"2026-12-16T05:29:46+03:00","hash":"467f1bb83bec333521fa7f844f3078dff7f2e280"}}

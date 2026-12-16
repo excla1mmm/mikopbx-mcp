@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: MikoPBX itself
+    url: https://github.com/mikopbx/Core/issues
+    about: Problems with the PBX rather than this MCP server
