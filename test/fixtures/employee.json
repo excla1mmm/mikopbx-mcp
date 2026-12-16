@@ -1,0 +1,36 @@
+{
+  "result": true,
+  "data": {
+    "id": "114",
+    "user_username": "Ivan Petrov",
+    "user_email": "ivan@example.com",
+    "user_avatar": "/admin-cabinet/assets/img/unknownPerson.jpg",
+    "number": "205",
+    "extensions_length": 3,
+    "sip_secret": "Fake-Secret-For-Tests-1",
+    "sip_enableRecording": true,
+    "sip_acceptMultipleCalls": false,
+    "sip_dtmfmode": "auto",
+    "sip_transport": "udp",
+    "sip_manualattributes": "",
+    "fwd_ringlength": 45,
+    "mobile_number": "79990001122",
+    "mobile_dialstring": "",
+    "sip_networkfilterid": "none",
+    "sip_networkfilterid_represent": "<i class=\"globe icon\"></i> Connections from any addresses are allowed",
+    "fwd_forwarding": "",
+    "fwd_forwarding_represent": "",
+    "fwd_forwardingonbusy": "",
+    "fwd_forwardingonbusy_represent": "",
+    "fwd_forwardingonunavailable": "",
+    "fwd_forwardingonunavailable_represent": ""
+  },
+  "messages": [],
+  "function": "getRecord",
+  "processor": "MikoPBX\\PBXCoreREST\\Lib\\Employees\\GetRecordAction::main",
+  "pid": 1416,
+  "meta": {
+    "timestamp": "2026-12-16T04:08:59+03:00",
+    "hash": "4c9513c11a790ee4ec2f7cdbe8ab20d77fb79ef9"
+  }
+}
