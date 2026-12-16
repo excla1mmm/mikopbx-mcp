@@ -29,6 +29,17 @@ First release meant for production use.
 - Minimum Node.js is now 20.18.1 (was 22.19).
 - The version comes from `package.json` only; `npm run metadata` keeps the other files in sync.
 
+### Fixed
+
+Found on a live MikoPBX 2026.9.5:
+
+- `get_provider_statuses` now honours `type`, and `list_incoming_routes` honours `provider_id` (MikoPBX ignores both, so they are applied here).
+- `get_trunk_history` says that an unknown provider id does not exist instead of asking to update MikoPBX.
+- `get_system_health` works out disk usage when MikoPBX reports 0 %, reports available memory and swap, flags low memory and heavy swapping, and no longer says "No problems found" when parts could not be read.
+- `get_call_history` `search` finds calls by employee or caller ID name, not only by number.
+- GET requests are repeated once after HTTP 502/503/504 or a dropped connection (never changes), and timeouts explain what to do on an overloaded PBX.
+- `add_queue_member` refuses numbers that do not exist or are not phones (queues, IVR), and accepts employees' mobile numbers.
+
 ## [0.1.0] - 2026-12-15
 
 ### Added

@@ -95,6 +95,55 @@ export async function fetchCalls(
   return { calls, total, truncated: total > calls.length };
 }
 
+/** A search text with letters is a name; MikoPBX's own CDR search only matches numbers. */
+export function isNameSearch(search: string): boolean {
+  return /\p{L}/u.test(search);
+}
+
+/** Calls scanned at most when searching by name. */
+const NAME_SEARCH_SCAN = 2000;
+
+/**
+ * Search calls by caller ID name or employee name: find the internal numbers
+ * whose name matches, read the calls of the period and keep those whose
+ * caller/callee name matches or that involve one of those numbers.
+ */
+async function searchCallsByName(
+  client: MikoPbxClient,
+  filters: Record<string, string | undefined>,
+  search: string,
+  args: { limit?: number; offset?: number; include_legs?: boolean },
+) {
+  const needle = search.trim().toLowerCase();
+  const exts = await client.get<Array<{ number: string; callerid?: string; name?: string }>>("/extensions", {
+    limit: 5000,
+  });
+  const numbers = new Set(
+    exts.filter((e) => String(e.callerid ?? e.name ?? "").toLowerCase().includes(needle)).map((e) => e.number),
+  );
+  const { calls, truncated } = await fetchCalls(client, { ...filters, sort: "start", order: "DESC" }, NAME_SEARCH_SCAN);
+  const legNumbers = (c: CdrGroup) =>
+    (c.records ?? []).flatMap((l) => [l.src_num, l.dst_num].map((n) => String(n ?? "")));
+  const matched = calls.filter(
+    (c) =>
+      String(c.src_name ?? "").toLowerCase().includes(needle) ||
+      String(c.dst_name ?? "").toLowerCase().includes(needle) ||
+      [c.src_num, c.dst_num, ...legNumbers(c)].some((n) => numbers.has(n)),
+  );
+  const off = args.offset ?? 0;
+  const lim = args.limit ?? 50;
+  return {
+    total: matched.length,
+    has_more: off + lim < matched.length,
+    matched_numbers: numbers.size ? [...numbers] : undefined,
+    calls_scanned: calls.length,
+    note: truncated
+      ? `Only the newest ${calls.length} calls of the period were searched; narrow the period to search further back.`
+      : undefined,
+    calls: matched.slice(off, off + lim).map((c) => summarizeCall(c, args.include_legs)),
+  };
+}
+
 export function registerReadTools(server: McpServer, client: MikoPbxClient): void {
   server.registerTool(
     "list_employees",
@@ -186,12 +235,18 @@ export function registerReadTools(server: McpServer, client: MikoPbxClient): voi
     },
     (args) =>
       run(async () => {
-        const data = await client.get<CdrList>("/cdr", {
+        const filters = {
           dateFrom: pbxDate(args.date_from, "date_from"),
           dateTo: pbxDate(args.date_to, "date_to"),
           src_num: args.from_number,
           dst_num: args.to_number,
           disposition: args.status,
+        };
+        if (args.search && isNameSearch(args.search)) {
+          return ok(await searchCallsByName(client, filters, args.search, args));
+        }
+        const data = await client.get<CdrList>("/cdr", {
+          ...filters,
           search: args.search,
           limit: args.limit ?? 50,
           offset: args.offset,
@@ -323,7 +378,10 @@ export function registerReadTools(server: McpServer, client: MikoPbxClient): voi
           "/providers:getStatuses",
           { type },
         );
-        const providers = Object.entries(data ?? {}).flatMap(([kind, list]) =>
+        // MikoPBX ignores ?type, so filter here as well.
+        const providers = Object.entries(data ?? {})
+          .filter(([kind]) => !type || kind.toUpperCase() === type)
+          .flatMap(([kind, list]) =>
           Object.values(list ?? {}).map((p) => ({
             id: p.id,
             kind,
@@ -347,7 +405,10 @@ export function registerReadTools(server: McpServer, client: MikoPbxClient): voi
       description:
         "Inbound routing rules: which provider and DID go to which extension, queue or IVR, with priority and timeout.",
       inputSchema: {
-        provider_id: z.string().optional().describe("Only rules of this provider id"),
+        provider_id: z
+          .string()
+          .optional()
+          .describe('Only rules of this provider id (as in get_provider_statuses); "none" for rules without a provider'),
       },
       annotations: READ_ONLY,
     },
@@ -358,8 +419,11 @@ export function registerReadTools(server: McpServer, client: MikoPbxClient): voi
           order: "priority",
           orderWay: "ASC",
         });
+        // MikoPBX ignores ?providerid, so filter here as well.
+        // The ids are the ones this tool shows: "any" for rules without a provider field.
+        const selected = provider_id ? rules.filter((r) => String(r.providerid || "any") === provider_id) : rules;
         return ok({
-          rules: rules.map((r) => ({
+          rules: selected.map((r) => ({
             id: r.id,
             priority: r.priority,
             rule: r.rule_represent,

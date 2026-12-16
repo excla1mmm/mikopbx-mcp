@@ -29,6 +29,14 @@ export interface ApiEnvelope<T = unknown> {
   httpCode?: number;
 }
 
+const RETRY_STATUS = new Set([502, 503, 504]);
+
+const SLOW_PBX_HINT =
+  "The PBX may be overloaded (low memory, busy API workers): narrow the period or filters, try again later, " +
+  "or raise MIKOPBX_TIMEOUT_MS.";
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 export class MikoPbxError extends Error {
   constructor(
     message: string,
@@ -101,7 +109,7 @@ export class MikoPbxClient {
     if (body !== undefined) headers["Content-Type"] = "application/json";
     headers.Authorization = `Bearer ${await this.bearer()}`;
 
-    const res = await this.send(url, method, headers, body);
+    const res = await this.sendWithRetry(url, method, headers, body);
     const envelope = this.parse(res.text, res.status, path);
 
     if (res.status === 401 && this.authMode === "login" && !retried) {
@@ -126,6 +134,46 @@ export class MikoPbxClient {
     return url.toString().replace(/%3A/gi, ":");
   }
 
+  /**
+   * Send once; a GET that fails with 502/503/504 or a dropped connection is
+   * sent once more after a short pause, but only if the first try left at
+   * least half of the timeout, so a slow PBX does not double the wait.
+   * Changes (POST, PATCH) are never repeated.
+   */
+  private async sendWithRetry(
+    url: string,
+    method: string,
+    headers: Record<string, string>,
+    body?: unknown,
+  ): Promise<{ status: number; text: string }> {
+    const started = Date.now();
+    const retryable = method === "GET";
+    let res: { status: number; text: string };
+    try {
+      res = await this.send(url, method, headers, body);
+    } catch (err) {
+      const timedOut = err instanceof MikoPbxError && /did not answer/.test(err.message);
+      if (!retryable || timedOut || !(err instanceof MikoPbxError) || err.status !== 0 || !this.retryBudgetLeft(started)) {
+        throw err;
+      }
+      await sleep(this.retryDelay());
+      return this.send(url, method, headers, body);
+    }
+    if (retryable && RETRY_STATUS.has(res.status) && this.retryBudgetLeft(started)) {
+      await sleep(this.retryDelay());
+      return this.send(url, method, headers, body);
+    }
+    return res;
+  }
+
+  private retryBudgetLeft(started: number): boolean {
+    return Date.now() - started < this.config.timeoutMs / 2;
+  }
+
+  private retryDelay(): number {
+    return Math.min(1000, Math.round(this.config.timeoutMs / 20));
+  }
+
   private async send(
     url: string,
     method: string,
@@ -147,7 +195,7 @@ export class MikoPbxClient {
       const e = err as Error & { cause?: { code?: string; message?: string } };
       const code = e.cause?.code ?? "";
       if (e.name === "AbortError") {
-        throw new MikoPbxError(`MikoPBX did not answer within ${this.config.timeoutMs} ms`, 0, url);
+        throw new MikoPbxError(`MikoPBX did not answer within ${this.config.timeoutMs} ms. ${SLOW_PBX_HINT}`, 0, url);
       }
       if (/CERT|SELF_SIGNED|UNABLE_TO_VERIFY/i.test(code)) {
         throw new MikoPbxError(
@@ -195,7 +243,8 @@ export class MikoPbxClient {
     if (status === 404 && /endpoint not found/i.test(detail)) {
       return `MikoPBX has no API endpoint ${path} (HTTP 404). ${OLD_PBX_HINT}`;
     }
-    return `MikoPBX error for ${path} (HTTP ${status})${detail ? ": " + detail : ""}`;
+    const message = `MikoPBX error for ${path} (HTTP ${status})${detail ? ": " + detail : ""}`;
+    return RETRY_STATUS.has(status) ? `${message.replace(/\.$/, "")}. ${SLOW_PBX_HINT}` : message;
   }
 
   private async bearer(): Promise<string> {
