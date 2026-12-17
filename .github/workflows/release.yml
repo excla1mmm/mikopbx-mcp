@@ -1,15 +1,28 @@
-# Runs only when a version tag (v1.2.3) is pushed. Nothing is published unless
-# the matching repository variable is set to "true" (Settings > Secrets and
-# variables > Actions > Variables):
+# Runs when a version tag (v1.2.3) is pushed, or by hand from the Actions tab
+# ("Run workflow") to publish the version in package.json from main.
+#
+# On a tag push, the GitHub Release with the .mcpb file is always created, and
+# the rest is published only when the matching repository variable is "true"
+# (Settings > Secrets and variables > Actions > Variables):
 #   PUBLISH_NPM           - npm package (needs NPM_TOKEN secret or npm trusted publishing)
 #   PUBLISH_GHCR          - Docker image to ghcr.io (amd64 + arm64)
-#   PUBLISH_MCP_REGISTRY  - entry in the official MCP Registry (needs both above)
-# The GitHub Release with the .mcpb file is always created.
+#   PUBLISH_MCP_REGISTRY  - entry in the official MCP Registry (lists the Docker image)
+# Run by hand, it creates no GitHub Release and publishes only what is ticked.
 name: Release
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      publish_ghcr:
+        description: Publish the Docker image to ghcr.io
+        type: boolean
+        default: false
+      publish_mcp_registry:
+        description: Publish the entry in the MCP Registry (needs the Docker image)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -31,8 +44,11 @@ jobs:
         name: Tag must match package.json
         run: |
           VERSION=$(node -p 'require("./package.json").version')
-          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
             echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $VERSION"; exit 1
+          fi
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Run by hand only from main"; exit 1
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "image=$(node -p 'require("./package.json").config.image')" >> "$GITHUB_OUTPUT"
@@ -46,6 +62,7 @@ jobs:
 
   github-release:
     needs: verify
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -66,7 +83,7 @@ jobs:
 
   npm:
     needs: verify
-    if: vars.PUBLISH_NPM == 'true'
+    if: github.event_name == 'push' && vars.PUBLISH_NPM == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -86,7 +103,9 @@ jobs:
 
   ghcr:
     needs: verify
-    if: vars.PUBLISH_GHCR == 'true'
+    if: >-
+      (github.event_name == 'push' && vars.PUBLISH_GHCR == 'true') ||
+      (github.event_name == 'workflow_dispatch' && inputs.publish_ghcr)
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -117,7 +136,12 @@ jobs:
 
   mcp-registry:
     needs: [verify, npm, ghcr]
-    if: vars.PUBLISH_MCP_REGISTRY == 'true'
+    # Runs after the image is pushed, also when npm is switched off.
+    if: >-
+      always() && needs.verify.result == 'success' && needs.ghcr.result == 'success' &&
+      needs.npm.result != 'failure' && needs.npm.result != 'cancelled' &&
+      ((github.event_name == 'push' && vars.PUBLISH_MCP_REGISTRY == 'true') ||
+       (github.event_name == 'workflow_dispatch' && inputs.publish_mcp_registry))
     runs-on: ubuntu-latest
     permissions:
       contents: read

@@ -10,9 +10,8 @@
   "version": "1.0.0",
   "packages": [
     {
-      "registryType": "npm",
-      "identifier": "mikopbx-mcp",
-      "version": "1.0.0",
+      "registryType": "oci",
+      "identifier": "ghcr.io/mikopbx/mikopbx-mcp:1.0.0",
       "transport": {
         "type": "stdio"
       },
@@ -47,28 +46,6 @@
           "description": "true to enable links to call recordings (personal data)",
           "format": "boolean",
           "default": "false"
-        }
-      ]
-    },
-    {
-      "registryType": "oci",
-      "identifier": "ghcr.io/mikopbx/mikopbx-mcp:1.0.0",
-      "transport": {
-        "type": "stdio"
-      },
-      "environmentVariables": [
-        {
-          "name": "MIKOPBX_URL",
-          "description": "Web address of the PBX, e.g. https://pbx.example.com",
-          "isRequired": true,
-          "format": "string"
-        },
-        {
-          "name": "MIKOPBX_API_KEY",
-          "description": "API key from MikoPBX System -> API keys (read-only paths recommended)",
-          "isRequired": true,
-          "isSecret": true,
-          "format": "string"
         }
       ]
     }
