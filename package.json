@@ -1,16 +1,16 @@
 {
   "name": "mikopbx-mcp",
   "version": "1.0.0",
-  "mcpName": "io.github.excla1mmm/mikopbx-mcp",
+  "mcpName": "io.github.mikopbx/mikopbx-mcp",
   "description": "MCP server for MikoPBX: let Claude, ChatGPT, Cursor and other AI assistants read your PBX (calls, missed calls, routing, trunks, phones, health) and make a few safe changes through the MikoPBX REST API v3.",
   "author": "mikopbx-mcp contributors",
-  "homepage": "https://github.com/excla1mmm/mikopbx-mcp#readme",
+  "homepage": "https://github.com/mikopbx/mikopbx-mcp#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/excla1mmm/mikopbx-mcp.git"
+    "url": "git+https://github.com/mikopbx/mikopbx-mcp.git"
   },
   "bugs": {
-    "url": "https://github.com/excla1mmm/mikopbx-mcp/issues"
+    "url": "https://github.com/mikopbx/mikopbx-mcp/issues"
   },
   "license": "MIT",
   "type": "module",
@@ -63,6 +63,6 @@
     "vitest": "^5.1.2"
   },
   "config": {
-    "image": "ghcr.io/excla1mmm/mikopbx-mcp"
+    "image": "ghcr.io/mikopbx/mikopbx-mcp"
   }
 }

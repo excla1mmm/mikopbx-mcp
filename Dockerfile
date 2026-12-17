@@ -9,7 +9,7 @@ COPY src ./src
 RUN npm run build && npm prune --omit=dev
 
 FROM node:22-alpine
-ARG MCP_NAME=io.github.excla1mmm/mikopbx-mcp
+ARG MCP_NAME=io.github.mikopbx/mikopbx-mcp
 ARG VERSION=dev
 LABEL org.opencontainers.image.title="mikopbx-mcp" \
       org.opencontainers.image.description="MCP server for MikoPBX" \

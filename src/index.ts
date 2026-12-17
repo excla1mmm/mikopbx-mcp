@@ -19,7 +19,7 @@ Configuration is read from environment variables:
   MIKOPBX_MAX_RESPONSE_CHARS  largest tool response (default 60000)
   MCP_HTTP_PORT, MCP_HTTP_TOKEN, MCP_HTTP_HOST   serve Streamable HTTP instead of stdio
 
-Docs: https://github.com/excla1mmm/mikopbx-mcp`;
+Docs: https://github.com/mikopbx/mikopbx-mcp`;
 
 function fatal(message: string): never {
   // stdout is the MCP channel; diagnostics go to stderr.

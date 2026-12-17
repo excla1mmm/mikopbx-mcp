@@ -113,13 +113,13 @@ MCP-сервер для [MikoPBX](https://github.com/mikopbx/Core), открыт
 ## Установка
 
 - **Расширение Claude Desktop**: скачайте `mikopbx-mcp-<версия>.mcpb` со страницы
-  [Releases](https://github.com/excla1mmm/mikopbx-mcp/releases) и откройте; Claude Desktop спросит адрес АТС и ключ.
+  [Releases](https://github.com/mikopbx/mikopbx-mcp/releases) и откройте; Claude Desktop спросит адрес АТС и ключ.
 - **npm** (после публикации): `npx -y mikopbx-mcp`
-- **Docker** (после публикации): `ghcr.io/excla1mmm/mikopbx-mcp:latest`, для `linux/amd64` и `linux/arm64`
+- **Docker** (после публикации): `ghcr.io/mikopbx/mikopbx-mcp:latest`, для `linux/amd64` и `linux/arm64`
 - **Из исходников**:
 
   ```bash
-  git clone https://github.com/excla1mmm/mikopbx-mcp.git && cd mikopbx-mcp
+  git clone https://github.com/mikopbx/mikopbx-mcp.git && cd mikopbx-mcp
   npm ci && npm run build      # сервер: dist/index.js
   npm run mcpb                 # по желанию: build/mikopbx-mcp-<версия>.mcpb
   ```

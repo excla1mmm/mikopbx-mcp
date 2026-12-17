@@ -7,15 +7,15 @@
   "long_description": "Connects Claude Desktop to a MikoPBX phone system through its REST API v3 (MikoPBX 2026.1 or later). Read-only by default: call history, missed calls with callback check, active calls, employees, queues, IVR menus, inbound and outbound routing, working hours, trunk status and history, phones online, SIP login failures and a PBX health check. Changes (employees, queue members, inbound routes) and call recording links are off unless you turn them on below. Use an API key with read-only paths.",
   "author": {
     "name": "mikopbx-mcp contributors",
-    "url": "https://github.com/excla1mmm/mikopbx-mcp"
+    "url": "https://github.com/mikopbx/mikopbx-mcp"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/excla1mmm/mikopbx-mcp"
+    "url": "https://github.com/mikopbx/mikopbx-mcp"
   },
-  "homepage": "https://github.com/excla1mmm/mikopbx-mcp",
-  "documentation": "https://github.com/excla1mmm/mikopbx-mcp#readme",
-  "support": "https://github.com/excla1mmm/mikopbx-mcp/issues",
+  "homepage": "https://github.com/mikopbx/mikopbx-mcp",
+  "documentation": "https://github.com/mikopbx/mikopbx-mcp#readme",
+  "support": "https://github.com/mikopbx/mikopbx-mcp/issues",
   "license": "MIT",
   "keywords": [
     "mikopbx",

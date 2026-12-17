@@ -3,7 +3,7 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project uses [Semantic Versioning](https://semver.org/).
 
-## [1.0.0] - unreleased
+## [1.0.0] - 2026-12-17
 
 First release meant for production use.
 
@@ -50,5 +50,5 @@ Found on a live MikoPBX 2026.9.5:
   `remove_queue_member`, `set_incoming_route_destination`.
 - API key or login authentication, self-signed certificate options, stdio and Streamable HTTP.
 
-[1.0.0]: https://github.com/excla1mmm/mikopbx-mcp/compare/v0.1.0...v1.0.0
-[0.1.0]: https://github.com/excla1mmm/mikopbx-mcp/commits/main
+[1.0.0]: https://github.com/mikopbx/mikopbx-mcp/releases/tag/v1.0.0
+[0.1.0]: https://github.com/mikopbx/mikopbx-mcp/commits/main

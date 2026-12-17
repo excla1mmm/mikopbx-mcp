@@ -117,14 +117,14 @@ Dates are passed as `YYYY-MM-DD` or `YYYY-MM-DD HH:MM`.
 Pick one:
 
 - **Claude Desktop extension**: download `mikopbx-mcp-<version>.mcpb` from the
-  [Releases](https://github.com/excla1mmm/mikopbx-mcp/releases) page and open it; Claude Desktop asks for the
+  [Releases](https://github.com/mikopbx/mikopbx-mcp/releases) page and open it; Claude Desktop asks for the
   PBX address and API key.
 - **npm** (once published): `npx -y mikopbx-mcp`
-- **Docker** (once published): `ghcr.io/excla1mmm/mikopbx-mcp:latest`, for `linux/amd64` and `linux/arm64`
+- **Docker** (once published): `ghcr.io/mikopbx/mikopbx-mcp:latest`, for `linux/amd64` and `linux/arm64`
 - **From source**:
 
   ```bash
-  git clone https://github.com/excla1mmm/mikopbx-mcp.git && cd mikopbx-mcp
+  git clone https://github.com/mikopbx/mikopbx-mcp.git && cd mikopbx-mcp
   npm ci && npm run build      # dist/index.js is the server
   npm run mcpb                 # optional: build/mikopbx-mcp-<version>.mcpb
   docker build -t mikopbx-mcp .  # optional: local image
@@ -164,7 +164,7 @@ With Docker:
     "mikopbx": {
       "command": "docker",
       "args": ["run", "-i", "--rm", "-e", "MIKOPBX_URL", "-e", "MIKOPBX_API_KEY", "-e", "MIKOPBX_INSECURE_TLS",
-               "ghcr.io/excla1mmm/mikopbx-mcp:latest"],
+               "ghcr.io/mikopbx/mikopbx-mcp:latest"],
       "env": {
         "MIKOPBX_URL": "https://pbx.example.com",
         "MIKOPBX_API_KEY": "your-api-key",
@@ -214,7 +214,7 @@ ChatGPT connects to remote MCP servers over HTTPS. Run the server in HTTP mode b
 docker run -d --name mikopbx-mcp -p 8080:8080 \
   -e MIKOPBX_URL=https://pbx.example.com -e MIKOPBX_API_KEY=your-read-only-key \
   -e MCP_HTTP_PORT=8080 -e MCP_HTTP_HOST=0.0.0.0 -e MCP_HTTP_TOKEN=$(openssl rand -hex 24) \
-  ghcr.io/excla1mmm/mikopbx-mcp:latest
+  ghcr.io/mikopbx/mikopbx-mcp:latest
 ```
 
 In ChatGPT add a connector with URL `https://your-host/mcp/<MCP_HTTP_TOKEN>` and *No authentication*:
